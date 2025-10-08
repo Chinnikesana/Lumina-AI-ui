@@ -45,7 +45,7 @@ export const Navbar: React.FC = () => {
             {user && (
               <>
                 <span className="text-gray-300 hidden sm:block">
-                  Welcome, {user.name}
+                  Welcome, {user.first_name + " " + user.last_name}
                 </span>
                 <AnimatedButton
                   variant="outline"

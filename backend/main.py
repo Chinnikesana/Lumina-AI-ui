@@ -14,7 +14,7 @@ from src.core.config import settings
 from src.core.database import engine, Base
 from src.core.logger import setup_logging, get_logger
 from src.core.supabase_client import supabase_client
-from src.routers import auth, user, documents, narrations, streaming, summary, knowledgetest, chat
+from src.routers import auth, user, documents, narrations, streaming, summary, knowledgetest, chat, notes
 
 # Setup logging
 setup_logging()
@@ -137,6 +137,7 @@ app.include_router(summary.router, prefix="/api/summary", tags=["Summary Managem
 app.include_router(knowledgetest.router, prefix="/api/knowledgetest", tags=["Knowledge Test Management"])
 # app.include_router(streaming.router, prefix="/api", tags=["Streaming"])
 app.include_router(chat.router, prefix="/api/chat", tags=["Chat Management"])
+app.include_router(notes.router, prefix="/api/notes", tags=["Notes Management"])
 
 
 

@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { AnimatedButton } from '../components/ui/AnimatedButton';
-import { Bold, Italic, Underline, List, Download } from 'lucide-react';
+import { Bold, Italic, Underline, List, Download, Save, Check } from 'lucide-react';
 
 interface NotesPanelProps {
   open: boolean;
@@ -9,9 +9,19 @@ interface NotesPanelProps {
   noticeContent: string;
   setNoticeContent: (v: string) => void;
   onDownload: () => void;
+  onSave: () => Promise<void>;
+  saving?: boolean;
 }
 
-const NotesPanel: React.FC<NotesPanelProps> = ({ open, onClose, noticeContent, setNoticeContent, onDownload }) => {
+const NotesPanel: React.FC<NotesPanelProps> = ({ open, onClose, noticeContent, setNoticeContent, onDownload, onSave, saving = false }) => {
+  const [saved, setSaved] = useState(false);
+
+  const handleSave = async () => {
+    await onSave();
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2000);
+  };
+
   if (!open) return null;
   return (
     <motion.div
@@ -51,8 +61,32 @@ const NotesPanel: React.FC<NotesPanelProps> = ({ open, onClose, noticeContent, s
         />
       </div>
 
-      <div className="p-4 border-t border-purple-500/30">
-        <AnimatedButton variant="outline" size="sm" className="w-full flex items-center space-x-2" onClick={onDownload}>
+      <div className="p-4 border-t border-purple-500/30 space-y-2">
+        <AnimatedButton 
+          variant="primary" 
+          size="sm" 
+          className="w-full flex items-center justify-center space-x-2" 
+          onClick={handleSave}
+          disabled={saving || !noticeContent.trim()}
+        >
+          {saving ? (
+            <>
+              <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+              <span>Saving...</span>
+            </>
+          ) : saved ? (
+            <>
+              <Check className="w-4 h-4" />
+              <span>Saved!</span>
+            </>
+          ) : (
+            <>
+              <Save className="w-4 h-4" />
+              <span>Save Notes</span>
+            </>
+          )}
+        </AnimatedButton>
+        <AnimatedButton variant="outline" size="sm" className="w-full flex items-center justify-center space-x-2" onClick={onDownload}>
           <Download className="w-4 h-4" />
           <span>Download Notes</span>
         </AnimatedButton>

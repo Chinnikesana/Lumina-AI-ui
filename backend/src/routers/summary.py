@@ -28,6 +28,7 @@ async def get_summary(document_id: str, user_id: str = Query(...)):
     doc_resp = supabase_client.table('documents').select('summary').eq('document_id', document_id).eq('user_id', user_id).single().execute()
 
     if not doc_resp.data:
+        
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found or access is denied.")
 
     return {"summary": doc_resp.data.get("summary")}
@@ -42,9 +43,15 @@ async def generate_and_store_summary(document_id: str, user_id: str = Query(...)
 
     # Verify document ownership and retrieve its pre-parsed markdown content
     doc_resp = supabase_client.table('documents').select('doc_content').eq('document_id', document_id).eq('user_id', user_id).single().execute()
+    #check is summary already exists then return it 
+    summary_resp = supabase_client.table('documents').select('summary').eq('document_id', document_id).eq('user_id', user_id).single().execute()
 
-    if not doc_resp.data:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found or access is denied.")
+    # if summary_resp.data:
+    #     print("summary already existing...........")
+    #     print(summary_resp.data)
+    #     return {"summary": summary_resp.data.get("summary")}
+    # if not doc_resp.data:
+    #     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found or access is denied.")
         
     doc_content = doc_resp.data.get("doc_content")
     if not doc_content:

@@ -87,6 +87,17 @@ class Document_Chunks(Base):
     content= Column(Text, nullable=False)
     embedding= Column(Vector(384), nullable=False)  
 
+class Notes(Base):
+    """Notes model"""
+    __tablename__ = "notes"
+    
+    note_id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
+    document_id = Column(UUID(as_uuid=True), ForeignKey('documents.document_id', ondelete='CASCADE'), nullable=False, index=True, unique=True)
+    user_id = Column(UUID(as_uuid=True), ForeignKey('users.user_id', ondelete='CASCADE'), nullable=False, index=True)
+    note_content = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    last_updated = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
 
 
 

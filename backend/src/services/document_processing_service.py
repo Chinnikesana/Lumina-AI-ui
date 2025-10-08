@@ -86,12 +86,8 @@ def build_detailed_prompt(context: Optional[str], chunk: Dict[str, Any], clean_t
         "}}"
     )
 
-
-
-
-
 llm_gemini = ChatGoogleGenerativeAI(
-    model="gemini-2.5-flash",
+    model="gemini-2.5-pro",
     google_api_key=settings.GOOGLE_API_KEY,
     temperature=0.4
 )
@@ -108,12 +104,10 @@ openrouter_client = OpenAI(
     api_key=settings.OPENROUTER_API_KEY,
 )
 
-openrouter_client2 = OpenAI(
-    base_url="https://openrouter.ai/api/v1",
-    api_key=settings.OPENROUTER_API_KEY2,
-)
-
-
+# openrouter_client2 = OpenAI(
+#     base_url="https://openrouter.ai/api/v1",
+#     api_key=settings.OPENROUTER_API_KEY2,
+# )
 
 # Token limits (approximate)
 GEMINI_INPUT_LIMIT = 1048576  # 1,048,576
@@ -123,8 +117,8 @@ DEEPSEEK_SAFE_LIMIT = int(DEEPSEEK_INPUT_LIMIT * 0.7)
 
 # Define OpenRouter narration models and their context token limits.
 NARRATION_MODELS_CONFIG = {
-    # "grok": {"model": "x-ai/grok-4-fast:free", "limit": GROK_INPUT_LIMIT},
-    "gemini": {"model": "google/gemini-2.0-flash:free", "limit": GEMINI_INPUT_LIMIT},
+  
+    "gemini": {"model": "google/gemini-2.0-flash-exp:free", "limit": GEMINI_INPUT_LIMIT},
     "deepseek": {"model": "deepseek/deepseek-chat-v3.1:free", "limit": DEEPSEEK_INPUT_LIMIT},
     "chimera": {"model": "tngtech/deepseek-r1t2-chimera:free", "limit": 163840},
 
@@ -297,7 +291,6 @@ async def generate_narration_chunk_node(state: Dict) -> Dict[str, Any]:
     context = state['current_context']
     user_input = state['user_input']
   
-
     clean_text_input = "\n".join([f'ID: {seg["id"]}, Text: "{seg["text"].strip()}"' for seg in chunk['segments']])
     print("clean_text_input",clean_text_input)
 
@@ -306,7 +299,7 @@ async def generate_narration_chunk_node(state: Dict) -> Dict[str, Any]:
     use_simple = mode == "simple"
     prompt_text = build_simple_prompt(context, chunk, clean_text_input, user_input) if use_simple else build_detailed_prompt(context, chunk, clean_text_input, user_input)
     print(f"[narration] using_template={'SIMPLE' if use_simple else 'DETAILED'}")
-
+    
     for model_name, model_info in NARRATION_MODELS_CONFIG.items():
         try:
             logger.info(f"NODE[narration]: Attempting with LLM '{model_name}' via OpenRouter...")

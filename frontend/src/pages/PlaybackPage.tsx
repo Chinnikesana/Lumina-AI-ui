@@ -25,6 +25,7 @@ import { narrationAPI, Narration } from '../api/narrationAPI';
 import summaryAPI from '../api/summaryAPI';
 import chatAPI, { ChatTurn } from '../api/chatAPI';
 import knowledgetestAPI, { MCQ } from '../api/knowledgetestAPI';
+import notesAPI from '../api/notesAPI';
 
 export type NarrationSegment = {
   id: string;
@@ -60,6 +61,12 @@ export const PlaybackPage: React.FC = () => {
 
   // Chat state
   const [chatHistoryLoaded, setChatHistoryLoaded] = useState(false);
+  const [chatLoading, setChatLoading] = useState(false);
+  const [chatHistoryLoading, setChatHistoryLoading] = useState(false);
+
+  // Notes state
+  const [notesSaving, setNotesSaving] = useState(false);
+  const [notesLoaded, setNotesLoaded] = useState(false);
 
   // Knowledge test state
   const [testLoading, setTestLoading] = useState(false);
@@ -171,10 +178,15 @@ export const PlaybackPage: React.FC = () => {
             // Try to prefetch existing summary for existing doc
             try {
               const resp = await summaryAPI.getSummary(doc_id);
-              if (resp?.summary) setSummaryDataState(resp.summary);
-              console.log("generated summary", resp.summary)
+              console.log("summary response raw", resp.summary);
+              if (resp?.summary && (resp.summary.narrative_summary || resp.summary.key_points)) {
+                setSummaryDataState(resp.summary);
+                console.log("Summary data loaded successfully");
+              } else {
+                console.log("No existing summary found");
+              }
             } catch (e) {
-              // ignore
+              console.log("Failed to fetch existing summary:", e);
             }
           }
         }
@@ -309,12 +321,7 @@ export const PlaybackPage: React.FC = () => {
 
   // Transcript list now driven directly from narrationSegments in JSX
 
-  // Summary presentation mapping helper
-  const mappedSummary = {
-    summary: summaryDataState?.narrative_summary || '',
-    keyPoints: summaryDataState?.key_points || [],
-  };
-
+  
   useEffect(() => {
     let interval: NodeJS.Timeout;
     if (isPlaying) {
@@ -328,20 +335,43 @@ export const PlaybackPage: React.FC = () => {
     return () => clearInterval(interval);
   }, [isPlaying]);
 
-  // When Summary tab is opened, generate summary if missing
+  // When Summary tab is opened, fetch existing summary first, then generate if needed
   useEffect(() => {
-    if (activeTab === 'summary' && !summaryDataState && !summaryLoading && doc_id) {
+    if (summaryDataState==null && !summaryLoading && doc_id) {
       setSummaryLoading(true);
-      summaryAPI.generateSummary(doc_id)
-        .then((resp) => setSummaryDataState(resp.summary || null))
-        .catch(() => {})
+      
+      // First, try to GET existing summary
+      summaryAPI.getSummary(doc_id)
+        .then((resp) => {
+          console.log("Summary tab - GET response:", resp.summary);
+          if (resp.summary && (resp.summary.narrative_summary || resp.summary.key_points)) {
+            // Summary exists, use it
+            setSummaryDataState(resp.summary);
+            console.log("Using existing summary");
+          } else {
+            // No summary exists, generate new one
+            console.log("No existing summary, generating new one...");
+            return summaryAPI.generateSummary(doc_id);
+          }
+        })
+        .then((resp) => {
+          // This runs only if we generated a new summary
+          if (resp && resp.summary) {
+            setSummaryDataState(resp.summary);
+            console.log("New summary generated and set");
+          }
+        })
+        .catch((err) => {
+          console.error('Summary error:', err);
+        })
         .finally(() => setSummaryLoading(false));
     }
-  }, [activeTab, doc_id]);
+  }, [activeTab, doc_id, summaryDataState, summaryLoading]);
 
   // When QA tab is opened, fetch chat history once
   useEffect(() => {
     if (activeTab === 'qa' && !chatHistoryLoaded && doc_id) {
+      setChatHistoryLoading(true);
       chatAPI.getHistory(doc_id)
         .then((resp) => {
           const hist = resp?.chat_session || [];
@@ -349,9 +379,41 @@ export const PlaybackPage: React.FC = () => {
           if (mapped.length) setChatMessages(mapped);
           setChatHistoryLoaded(true);
         })
-        .catch(() => setChatHistoryLoaded(true));
+        .catch(() => setChatHistoryLoaded(true))
+        .finally(() => setChatHistoryLoading(false));
     }
   }, [activeTab, doc_id, chatHistoryLoaded]);
+
+  // Load notes when notes panel is opened
+  useEffect(() => {
+    if (showNoticeEditor && !notesLoaded && doc_id) {
+      notesAPI.getNote(doc_id)
+        .then((resp) => {
+          setNoticeContent(resp.note_content || '');
+          setNotesLoaded(true);
+        })
+        .catch((err) => {
+          console.error('Failed to load notes:', err);
+          setNotesLoaded(true);
+        });
+    }
+  }, [showNoticeEditor, doc_id, notesLoaded]);
+
+  const handleSaveNotes = async () => {
+    if (!doc_id || !noticeContent.trim()) return;
+    
+    setNotesSaving(true);
+    try {
+      await notesAPI.saveNote(doc_id, noticeContent);
+      // Show success toast (you can add a toast library later)
+      console.log('Notes saved successfully!');
+    } catch (err) {
+      console.error('Failed to save notes:', err);
+      alert('Failed to save notes. Please try again.');
+    } finally {
+      setNotesSaving(false);
+    }
+  };
 
   const handlePlayPause = () => {
     const next = !isPlaying;
@@ -379,21 +441,50 @@ export const PlaybackPage: React.FC = () => {
   };
 
   const handleSendMessage = async () => {
-    if (!chatInput.trim() || !doc_id) return;
+    if (!chatInput.trim() || !doc_id || chatLoading) return;
+    
     const pendingId = Date.now().toString();
     const userMessage = { id: pendingId, type: 'user' as const, message: chatInput };
-    const historyForApi: ChatTurn[] = [...chatMessages, userMessage].map(m => ({ role: m.type, content: m.message }));
+    
+    // Build history from current messages (not including the new user message yet)
+    const historyForApi: ChatTurn[] = chatMessages.map(m => ({ role: m.type, content: m.message }));
+    
+    // Optimistically add user message to UI
     setChatMessages(prev => [...prev, userMessage]);
     const toSend = chatInput;
     setChatInput('');
+    setChatLoading(true);
+    
     try {
       const resp = await chatAPI.send(doc_id, toSend, historyForApi);
-      const mapped: Array<{ id: string; type: 'user' | 'ai'; message: string }> = resp.chat_session.map((t: ChatTurn, idx: number) => ({ id: String(idx), type: (t.role === 'user' ? 'user' : 'ai') as 'user' | 'ai', message: t.content }));
+      
+      // Update with complete chat session from backend
+      const mapped: Array<{ id: string; type: 'user' | 'ai'; message: string }> = resp.chat_session.map((t: ChatTurn, idx: number) => ({ 
+        id: String(idx), 
+        type: (t.role === 'user' ? 'user' : 'ai') as 'user' | 'ai', 
+        message: t.content 
+      }));
       setChatMessages(mapped);
+      
+      // Store in localStorage for persistence
+      localStorage.setItem(`chat_history_${doc_id}`, JSON.stringify(resp.chat_session));
     } catch (e) {
-      // fallback: keep user message only
+      console.error('Chat error:', e);
+      // Add error message to chat
+      const errorMessage = { 
+        id: Date.now().toString(), 
+        type: 'ai' as const, 
+        message: 'Sorry, I encountered an error. Please try again.' 
+      };
+      setChatMessages(prev => [...prev, errorMessage]);
+    } finally {
+      setChatLoading(false);
     }
   };
+
+
+
+
 
   const handleGenerateTest = async () => {
     if (!doc_id) return;
@@ -427,6 +518,64 @@ export const PlaybackPage: React.FC = () => {
     { id: 'summary', label: 'Summary', icon: BookOpen },
     { id: 'qa', label: 'Q&A', icon: MessageSquare }
   ];
+
+
+  // When Summary tab is opened, fetch existing summary first, then generate if needed
+  // useEffect(() => {
+  //   if (activeTab === 'summary' && !summaryDataState && !summaryLoading && doc_id) {
+  //     setSummaryLoading(true);
+  //     console.log("reading sumamry from useeffect")
+      
+  //     // First, try to GET existing summary
+      
+  //     // const resp = await summaryAPI.getSummary(doc_id);
+  //     // if (resp?.summary) setSummaryDataState(resp.summary);
+  //     summaryAPI.getSummary(doc_id)
+  //       .then((resp) => {
+  //         if (resp.summary && (resp.summary.narrative_summary || resp.summary.key_points)) {
+  //           // Summary exists, use it
+  //           setSummaryDataState(resp.summary);
+  //         } else {
+  //           // No summary exists, generate new one
+  //           return summaryAPI.generateSummary(doc_id);
+  //         }
+  //       })
+  //       .then((resp) => {
+  //         // This runs only if we generated a new summary
+  //         if (resp) {
+  //           setSummaryDataState(resp.summary || null);
+  //           console.log("summary fetched:",resp.summary)
+  //         }
+  //       })
+  //       .catch((err) => {
+  //         console.error('Summary error:', err);
+  //       })
+  //       .finally(() => setSummaryLoading(false));
+  //   }
+  // }, [activeTab, doc_id, summaryDataState, summaryLoading]);
+
+  const summaryChecking=async()=>{
+    if (activeTab === 'summary' && !summaryDataState && !summaryLoading && doc_id) {
+      setSummaryLoading(true);
+      console.log("reading sumamry from useeffect")
+          
+      const resp = await summaryAPI.getSummary(doc_id);
+      if (resp?.summary) setSummaryDataState(resp.summary);
+      // summaryAPI.getSummary(doc_id)
+      //   .then((resp) => {
+      //     if (resp.summary && (resp.summary.narrative_summary || resp.summary.key_points)) {
+      //       // Summary exists, use it
+      //       setSummaryDataState(resp.summary);
+      //     } else {
+            // No summary exists, generate new one
+      else{
+        const generateResp = await summaryAPI.generateSummary(doc_id);
+        if (generateResp?.summary) setSummaryDataState(generateResp.summary);
+      }
+          
+    }
+  }
+
 
   return (
     <div className="h-screen bg-gradient-to-br from-gray-900 via-purple-900/20 to-gray-900 flex flex-col">
@@ -594,8 +743,9 @@ export const PlaybackPage: React.FC = () => {
                   exit={{ opacity: 0, x: -20 }}
                   transition={{ duration: 0.3 }}
                   className="h-full"
+                  onClick={summaryChecking}
                 >
-                  <SummaryPanel summaryData={mappedSummary} loading={summaryLoading} />
+                  <SummaryPanel summaryData={summaryDataState} loading={summaryLoading} />
                 </motion.div>
               )}
 
@@ -614,6 +764,8 @@ export const PlaybackPage: React.FC = () => {
                     chatInput={chatInput}
                     setChatInput={setChatInput}
                     onSend={handleSendMessage}
+                    loading={chatLoading}
+                    historyLoading={chatHistoryLoading}
                   />
                   {testQuestions && (
                     <div className="px-6 pb-6 space-y-3 overflow-y-auto custom-scrollbar">
@@ -645,6 +797,8 @@ export const PlaybackPage: React.FC = () => {
             noticeContent={noticeContent}
             setNoticeContent={setNoticeContent}
             onDownload={handleDownloadNotes}
+            onSave={handleSaveNotes}
+            saving={notesSaving}
           />
         </AnimatePresence>
       </div>

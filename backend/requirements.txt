@@ -1,29 +1,48 @@
-fastapi==0.104.1
-uvicorn[standard]==0.24.0
-sqlalchemy[asyncio]==2.0.23
-asyncpg==0.29.0
-python-jose[cryptography]==3.3.0
-passlib==1.7.4
-bcrypt==4.0.1
-python-multipart==0.0.6
-python-dotenv==1.0.0
-pydantic==2.5.0
-pydantic-settings==2.1.0
-supabase==2.3.4
-httpx==0.27.2
-# Document Processing Dependencies
+# Core framework
+fastapi
+uvicorn[standard]
+
+# Database & ORM
+sqlalchemy[asyncio]
+asyncpg
+pgvector
+
+# Authentication
+python-jose[cryptography]
+passlib[bcrypt]
+bcrypt
+
+# Environment & multipart
+python-multipart
+python-dotenv
+
+# Pydantic
+pydantic
+pydantic-settings
+
+# Supabase client
+supabase
+httpx
+
+# Document Processing & AI
 langgraph
 langchain
-langchain-google-genai==2.0.4
-google-generativeai==0.8.3
-spacy==3.7.2
-pymupdf==1.24.3
-aiofiles==24.1.0
-fast-agent-mcp
+langchain-community
+langchain-google-genai
+google-generativeai
+sentence-transformers
+
+# NLP and PDF
+spacy
 spacy-layout
+pymupdf
+aiofiles
+
+# Additional Tools
+fast-agent-mcp
 uv
 huggingface_hub[hf_xet]
 hf_xet
-langchain-community
-pgvector
-sentence_transformers
+
+
+pydantic[email]
