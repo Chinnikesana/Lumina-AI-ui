@@ -7,6 +7,7 @@ import { HomePage } from './pages/HomePage';
 import { UploadPage } from './pages/UploadPage';
 import { PlaybackPage } from './pages/PlaybackPage';
 import { KnowledgeTestPage } from './pages/KnowledgeTestPage';
+import { Toaster } from 'react-hot-toast';
 
 const AppContent: React.FC = () => {
   const { isAuthenticated, isLoading } = useAuth();
@@ -59,6 +60,13 @@ const App: React.FC = () => {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <Toaster position="top-right" toastOptions={{
+          style: {
+            background: '#1f2937',
+            color: '#fff',
+            border: '1px solid rgba(139, 92, 246, 0.3)',
+          },
+        }} />
         <AppContent />
       </AuthProvider>
     </BrowserRouter>

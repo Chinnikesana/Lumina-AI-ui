@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { AnimatedButton } from '../components/ui/AnimatedButton';
 import { GlassCard } from '../components/ui/GlassCard';
 import { SignupRequest, LoginRequest } from '../types';
+import toast from 'react-hot-toast';
 
 interface AuthPageProps {
   mode: 'login' | 'signup';
@@ -24,9 +25,34 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode }) => {
   const [lastName, setLastName] = useState('');
   const [error, setError] = useState('');
 
+  const validatePassword = (value: string): string | null => {
+    const utf8Length = new TextEncoder().encode(value).length;
+
+    if (!value) {
+      return 'Password is required.';
+    }
+
+    if (utf8Length > 72) {
+      return 'Password cannot be longer than 72 bytes. Please use a shorter password.';
+    }
+
+    if (value.length < 8) {
+      return 'Password must be at least 8 characters long.';
+    }
+
+    return null;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+
+    const passwordError = validatePassword(password);
+    if (passwordError) {
+      setError(passwordError);
+      toast.error(passwordError);
+      return;
+    }
     
     try {
       if (currentMode === 'login') {
@@ -43,7 +69,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode }) => {
       }
       navigate('/home');
     } catch (err: any) {
-      setError(err.message || 'Authentication failed. Please try again.');
+      const errorMessage = err.message || 'Authentication failed. Please try again.';
+      setError(errorMessage);
+      toast.error(errorMessage);
     }
   };
 
