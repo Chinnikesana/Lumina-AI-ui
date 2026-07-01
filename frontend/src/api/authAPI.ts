@@ -3,7 +3,7 @@
  * Handles all authentication-related API calls
  */
 
-import { AuthResponse, LoginRequest, SignupRequest } from '../types/api';
+import { AuthResponse, LoginRequest, SignupRequest } from '../types';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
@@ -29,7 +29,14 @@ class AuthAPI {
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.detail || 'Signup failed');
+        // Handle pydantic validation errors (detail can be array of objects)
+        let message = 'Signup failed';
+        if (typeof errorData.detail === 'string') {
+          message = errorData.detail;
+        } else if (Array.isArray(errorData.detail)) {
+          message = errorData.detail.map((e: any) => e.msg || e.message || JSON.stringify(e)).join(', ');
+        }
+        throw new Error(message);
       }
 
       const data = await response.json();
@@ -55,7 +62,14 @@ class AuthAPI {
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.detail || 'Login failed');
+        // Handle pydantic validation errors (detail can be array of objects)
+        let message = 'Login failed';
+        if (typeof errorData.detail === 'string') {
+          message = errorData.detail;
+        } else if (Array.isArray(errorData.detail)) {
+          message = errorData.detail.map((e: any) => e.msg || e.message || JSON.stringify(e)).join(', ');
+        }
+        throw new Error(message);
       }
 
       const data = await response.json();

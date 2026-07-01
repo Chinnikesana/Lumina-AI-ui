@@ -26,6 +26,7 @@ import summaryAPI from '../api/summaryAPI';
 import chatAPI, { ChatTurn } from '../api/chatAPI';
 import knowledgetestAPI, { MCQ } from '../api/knowledgetestAPI';
 import notesAPI from '../api/notesAPI';
+import { toast } from 'react-hot-toast';
 
 export type NarrationSegment = {
   id: string;
@@ -87,6 +88,15 @@ export const PlaybackPage: React.FC = () => {
     // Prime from navigation state if present
     const state = location?.state || {};
     const fromUpload = Boolean(state.overview);
+    
+    if (fromUpload) {
+      toast('Generating detailed explanations... this might take around 2 minutes.', {
+        icon: '⏳',
+        duration: 8000,
+        position: 'top-right',
+      });
+    }
+
     if (state.overview) {
       setOverview(state.overview);
       const overviewSegment: NarrationSegment = {

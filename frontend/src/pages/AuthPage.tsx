@@ -25,19 +25,29 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode }) => {
   const [lastName, setLastName] = useState('');
   const [error, setError] = useState('');
 
-  const validatePassword = (value: string): string | null => {
-    const utf8Length = new TextEncoder().encode(value).length;
+  const validateEmail = (value: string): string | null => {
+    if (!value) {
+      return 'Email is required.';
+    }
+    // Standard email regex
+    const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+    if (!emailRegex.test(value)) {
+      return 'Please enter a valid email address.';
+    }
+    return null;
+  };
 
+  const validatePassword = (value: string): string | null => {
     if (!value) {
       return 'Password is required.';
     }
 
-    if (utf8Length > 72) {
-      return 'Password cannot be longer than 72 bytes. Please use a shorter password.';
+    if (value.length < 6) {
+      return 'Password must be at least 6 characters long.';
     }
 
-    if (value.length < 8) {
-      return 'Password must be at least 8 characters long.';
+    if (value.length > 72) {
+      return 'Password cannot be longer than 72 characters.';
     }
 
     return null;
@@ -47,11 +57,34 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode }) => {
     e.preventDefault();
     setError('');
 
+    // Validate email
+    const emailError = validateEmail(email);
+    if (emailError) {
+      setError(emailError);
+      toast.error(emailError);
+      return;
+    }
+
+    // Validate password
     const passwordError = validatePassword(password);
     if (passwordError) {
       setError(passwordError);
       toast.error(passwordError);
       return;
+    }
+
+    // Validate names for signup
+    if (currentMode === 'signup') {
+      if (!firstName.trim()) {
+        setError('First name is required.');
+        toast.error('First name is required.');
+        return;
+      }
+      if (!lastName.trim()) {
+        setError('Last name is required.');
+        toast.error('Last name is required.');
+        return;
+      }
     }
     
     try {

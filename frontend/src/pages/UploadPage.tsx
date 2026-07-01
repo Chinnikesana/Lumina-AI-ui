@@ -8,6 +8,7 @@ import { AnimatedButton } from '../components/ui/AnimatedButton';
 import { GlassCard } from '../components/ui/GlassCard';
 import { documentsAPI, UploadResponseInit } from '../api/documentsAPI';
 import { streamingAPI, SSEMessage } from '../api/streamingAPI';
+import { toast } from 'react-hot-toast';
 
 export const UploadPage: React.FC = () => {
   const navigate = useNavigate();
@@ -70,9 +71,24 @@ export const UploadPage: React.FC = () => {
       });
       return;
       
-    } catch (error) {
+    } catch (error: any) {
       console.error('Failed to start document processing:', error);
-      setProcessingStatus(`Error: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      let errorMsg = 'Unknown error occurred.';
+      if (error?.response?.data?.detail) {
+          errorMsg = error.response.data.detail;
+      } else if (error instanceof Error) {
+          errorMsg = error.message;
+      }
+      
+      toast.error(errorMsg, {
+        duration: 5000,
+        position: 'top-center',
+        style: {
+          background: '#333',
+          color: '#fff',
+        }
+      });
+      setProcessingStatus('');
       setIsProcessing(false);
     }
   };
